@@ -9,7 +9,7 @@ ENV PATH="/home/runner/.nix-profile/bin:/home/runner/.local/share/mise/bin:${PAT
     NIX_PROFILES="/nix/var/nix/profiles/default /home/runner/.nix-profile" \
     NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
-# The pins are only bind-mounted, so only the flake.nix files reach a layer, through the store; the GitHub token is a
+# The pins are only bind-mounted, so only the flake files reach a layer, through the store; the GitHub token is a
 # secret mount for the steps GitHub's API rate limits would otherwise throttle.
 
 # mise at setup_environment's version, where mise-action finds it and verifies it instead of downloading one
