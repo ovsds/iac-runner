@@ -1,4 +1,3 @@
-# Builds a branch ovsds/iac pushed its pins to (README.md): pr/* builds only, image/* also pushes its TAG
 name: Build
 
 on:
@@ -12,7 +11,7 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/heads/image/') }}
 
 jobs:
-  # A PR's Dockerfile runs here with a token that cannot write packages
+  # An iac PR's pins run here with a token that cannot write packages
   build:
     if: ${{ !startsWith(github.ref, 'refs/heads/image/') }}
     runs-on: ubuntu-latest
