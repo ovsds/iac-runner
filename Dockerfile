@@ -48,8 +48,8 @@ RUN --mount=type=bind,target=/tmp/context \
     rm /tmp/install-nix.sh; \
     nix --version
 
-# Each flake from its flake.nix and flake.lock alone, as the device flakes read devices/shared, which iac does not
-# publish; nixos-rebuild-ng is the one Deploy runs from oracle-vm's nixpkgs
+# Each flake from its flake.nix and flake.lock alone, as the device flakes read devices/shared, which pins/ does not
+# hold; nixos-rebuild-ng is the one Deploy runs from oracle-vm's nixpkgs
 RUN --mount=type=bind,target=/tmp/context \
     --mount=type=secret,id=github_token,env=GITHUB_TOKEN,uid=1001 \
     if [[ -n "${GITHUB_TOKEN:-}" ]]; then export NIX_CONFIG="access-tokens = github.com=${GITHUB_TOKEN}"; fi; \
