@@ -1,0 +1,185 @@
+min_version = "2026.10.3"
+
+monorepo_root = true
+
+[monorepo]
+config_roots = ["secrets", "devices", "devices/yandex_macos", "devices/oracle-vm", "devices/matebook", "devices/homelab", "infra", "costs"]
+
+[tools]
+# Repository tooling
+node = "24.22.0"
+zizmor = "1.31.1"
+gitleaks = "8.30.1"
+
+# Secrets
+sops = "3.13.3"
+age = "1.3.2"
+age-plugin-yubikey = { version = "0.5.1", os = ["macos"] } # no linux release, CI uses its own age key
+
+# Devices
+python = "3.13.16" # runs the pipx tools; ansible-core 2.21 does not support 3.15 yet
+uv = "0.13.3" # installs the pipx tools
+"pipx:ansible-core" = "2.21.5"
+
+# Infrastructure
+aws-cli = { version = "2.38.6", os = ["linux"] }
+opentofu = "1.13.1"
+terragrunt = "1.1.6"
+tflint = "0.64.0"
+"conda:xz-tools" = "5.8.3"
+
+[settings]
+task.quiet = true
+
+[settings.sops]
+# Decrypt with the sops CLI instead of built-in rops, which does not support age plugins (YubiKey)
+rops = false
+
+[env]
+AWS_PROFILE = "ovsds"
+SOPS_AGE_KEY_CMD = "mise run //secrets:master-key"
+PVE_HOST = "pve"
+
+[tasks.init]
+description = "Initialize project environment"
+run = [
+  "echo 'Installing mise tools...'",
+  "mise install",
+
+  "echo 'Installing node dependencies...'",
+  "if [ -f package-lock.json ]; then npm ci; else npm install; fi",
+
+  "echo 'Installing husky pre-commit...'",
+  "npm run prepare",
+
+  { task = "//secrets:init" },
+  { task = "//devices:init" },
+  { task = "//infra:init" },
+  { task = "//costs:init" },
+]
+
+[tasks.lint]
+description = "Lint project"
+run = [
+  "echo 'Running prettier checks...'",
+  "npx --no -- prettier --check .",
+
+  { task = "//secrets:lint" },
+  { task = "//devices:lint" },
+  { task = "//infra:lint" },
+  { task = "//costs:lint" },
+
+  "echo 'Running GHA checks...'",
+  'GH_TOKEN="${GH_TOKEN:-$(gh auth token)}" zizmor .',
+
+  "echo 'Running secret scan...'",
+  "gitleaks git --log-opts=HEAD --redact --no-banner",
+]
+
+[tasks.lint-fix]
+description = "Lint fix project"
+run = [
+  "echo 'Running prettier fixes...'",
+  "npx --no -- prettier --write .",
+
+  { task = "//secrets:lint-fix" },
+  { task = "//devices:lint-fix" },
+  { task = "//infra:lint-fix" },
+  { task = "//costs:lint-fix" },
+
+  "echo 'Running GHA checks...'",
+  'GH_TOKEN="${GH_TOKEN:-$(gh auth token)}" zizmor .',
+
+  "echo 'Running secret scan...'",
+  "gitleaks git --log-opts=HEAD --redact --no-banner",
+]
+
+[tasks.test]
+description = "Test project"
+run = [
+  "echo 'Running tests...'",
+
+  { task = "//secrets:test" },
+  { task = "//devices:test" },
+  { task = "//infra:test" },
+  { task = "//costs:test" },
+]
+
+[tasks.clean]
+description = "Clean project environment"
+run = [
+  "echo 'Cleaning node dependencies...'",
+  "rm -rf node_modules",
+
+  { task = "//secrets:clean" },
+  { task = "//devices:clean" },
+  { task = "//infra:clean" },
+  { task = "//costs:clean" },
+
+  "echo 'Cleaning artifacts and worktrees...'",
+  "rm -rf artifacts",
+  "git worktree prune || true",
+]
+
+[tasks.dependencies-update]
+description = "Update dependencies"
+run = [
+  "echo 'Updating mise tools...'",
+  "mise upgrade --bump",
+
+  "echo 'Updating node dependencies...'",
+  "npm update",
+
+  { task = "//secrets:dependencies-update" },
+  { task = "//devices:dependencies-update" },
+  { task = "//infra:dependencies-update" },
+  { task = "//costs:dependencies-update" },
+]
+
+[tasks.dependencies-check]
+description = "Check dependencies"
+run = [
+  "echo 'Checking mise tools...'",
+  "mise outdated",
+
+  "echo 'Checking node dependencies...'",
+  "npm outdated",
+  "npm audit",
+
+  { task = "//secrets:dependencies-check" },
+  { task = "//devices:dependencies-check" },
+  { task = "//infra:dependencies-check" },
+  { task = "//costs:dependencies-check" },
+]
+
+[tasks.update-from-template]
+description = "Update project from template; TEMPLATE_PATH=<path> in the environment overrides the source"
+run = [
+  "echo 'Updating project from template...'",
+  '''
+  cookiecutter \
+    --no-input \
+    --overwrite-if-exists \
+    --output-dir ../ \
+    "${TEMPLATE_PATH:-https://github.com/ovsds/template-repository}" \
+    project_name='iac' \
+    project_slug='iac' \
+    node_version='v24.22.0' \
+    python_version='3.15.0' \
+    github_workflow_runs_on='{{ '{% raw %}' }}$'{'{ vars.RUNNER_NAME || '"'"'ubuntu-latest'"'"' }}{{ '{% endraw %}' }}' \
+    owner_name='Dmitry Ovsiannikov' \
+    owner_github_login='ovsds' \
+    scripts='false' \
+    services='secrets devices devices/yandex_macos devices/oracle-vm devices/matebook devices/homelab infra costs' \
+    with_python='false' \
+    with_cookiecutter='false' \
+    with_trivy='false' \
+    with_zizmor='true' \
+    with_gitleaks='true' \
+    with_docker='false' \
+    with_build='false'
+  ''',
+
+  "echo 'Syncing package-lock.json with the updated package.json...'",
+  "npm install",
+]
