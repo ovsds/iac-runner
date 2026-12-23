@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.10
 
 # README.md names the pins this reads and the base image's pin
-FROM ghcr.io/actions/actions-runner:2.339.1
+FROM ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
